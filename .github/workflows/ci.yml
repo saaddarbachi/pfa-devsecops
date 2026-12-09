@@ -86,3 +86,39 @@ jobs:
           path: trivy-results.json
           if-no-files-found: warn
           retention-days: 30
+
+
+  docker-image-scan:
+    name: Trivy Docker Image Scanning
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -f docker/Dockerfile \
+            -t pfa-devsecops:ci \
+            .
+
+      - name: Scan Docker image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: pfa-devsecops:ci
+          scanners: vuln
+          format: json
+          output: trivy-image-results.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Upload Trivy Docker image report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-docker-image-report
+          path: trivy-image-results.json
+          if-no-files-found: warn
+          retention-days: 30
