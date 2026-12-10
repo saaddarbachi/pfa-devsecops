@@ -76,8 +76,8 @@ jobs:
           scanners: vuln
           format: json
           output: trivy-results.json
-          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
-          exit-code: "0"
+          severity: HIGH,CRITICAL
+          exit-code: "1"
 
       - name: Upload Trivy report
         if: always()
@@ -112,9 +112,8 @@ jobs:
           scanners: vuln
           format: json
           output: trivy-image-results.json
-          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
-          exit-code: "0"
-
+          severity: HIGH,CRITICAL
+          exit-code: "1"
       - name: Upload Trivy Docker image report
         if: always()
         uses: actions/upload-artifact@v4
