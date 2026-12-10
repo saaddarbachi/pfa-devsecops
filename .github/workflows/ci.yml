@@ -194,6 +194,7 @@ jobs:
       - name: Run OWASP ZAP Baseline Scan
         run: |
           docker run --rm \
+            --user root \
             --network host \
             -v "$PWD:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
@@ -202,7 +203,6 @@ jobs:
             -J zap-report.json \
             -r zap-report.html \
             -I
-
       - name: Upload ZAP security reports
         if: always()
         uses: actions/upload-artifact@v4
