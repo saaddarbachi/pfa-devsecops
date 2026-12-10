@@ -12,7 +12,8 @@ def add_security_headers(response):
         "default-src 'self'; "
         "object-src 'none'; "
         "base-uri 'self'; "
-        "frame-ancestors 'none'"
+        "frame-ancestors 'none'; "
+        "form-action 'self'"
     )
 
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
