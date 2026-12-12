@@ -5,3 +5,18 @@ __pycache__/
 .env
 security/reports/*
 !.gitkeep
+security/collector/security.db
+
+# Local backups and databases
+backups/
+*.db
+
+# Generated scan reports
+/semgrep-results.json
+
+# Local VANTA installers
+/vanta_v2_installer.py
+/vanta_v2_update.zip
+
+# Local virtual environments
+security/dashboard/.venv/

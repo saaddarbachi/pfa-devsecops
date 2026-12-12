@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#eae9e3">
+    <title>VANTA — Security Intelligence</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+</head>
+<body>
+<div class="layout">
+
+    <aside class="sidebar">
+        <a class="brand" href="/">
+            <span class="brand-mark">V.</span>
+            <span>
+                <strong>VANTA</strong>
+                <small>SECURITY INTELLIGENCE</small>
+            </span>
+        </a>
+
+        <div class="side-label">WORKSPACE</div>
+        <a class="nav-link active" href="#overview" data-view="overview">
+            <span>01</span> Overview
+        </a>
+        <a class="nav-link" href="#findings" data-view="findings">
+            <span>02</span> Findings
+        </a>
+        <a class="nav-link" href="#scanners" data-view="scanners">
+            <span>03</span> Scanners
+        </a>
+
+        <div class="sidebar-bottom">
+            <div class="system-indicator">
+                <span class="pulse"></span>
+                <span>COLLECTOR STATUS</span>
+            </div>
+            <strong id="system-status">Checking...</strong>
+            <small>Local security database</small>
+            <div class="sidebar-version">DEVSECOPS PROJECT / 2026</div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div class="breadcrumb">PROJECT / <strong>SECURITY CENTER</strong></div>
+            <div class="topbar-right">
+                <span class="live-dot"></span>
+                <span>DATABASE CONNECTED</span>
+                <span class="topbar-tag">LOCAL INSTANCE</span>
+            </div>
+        </header>
+
+        <div class="page-view active" id="overview-view">
+        <section class="page-heading" id="overview">
+            <div>
+                <div class="eyebrow">SECURITY MONITORING / 001</div>
+                <h1>Know what<br>needs attention<span>.</span></h1>
+                <p class="intro">
+                    A clear view of your project's security findings,
+                    collected from automated scanners.
+                </p>
+            </div>
+            <div class="heading-stamp">
+                <span>VANTA</span>
+                <strong>01</strong>
+                <small>OVERVIEW</small>
+            </div>
+        </section>
+
+        <section class="metrics-grid">
+            <article class="metric-card metric-total">
+                <div class="metric-top">
+                    <span>TOTAL FINDINGS</span>
+                    <span class="metric-index">01 / 04</span>
+                </div>
+                <div class="metric-number" id="total-findings">—</div>
+                <div class="metric-foot">All collected security results</div>
+            </article>
+
+            <article class="metric-card">
+                <div class="metric-top">
+                    <span>HIGH SEVERITY</span>
+                    <span class="severity-symbol high-symbol">!</span>
+                </div>
+                <div class="metric-number" id="high-count">—</div>
+                <div class="metric-foot">Require attention</div>
+            </article>
+
+            <article class="metric-card">
+                <div class="metric-top">
+                    <span>INFORMATIONAL</span>
+                    <span class="severity-symbol info-symbol">i</span>
+                </div>
+                <div class="metric-number" id="info-count">—</div>
+                <div class="metric-foot">Informational results</div>
+            </article>
+
+            <article class="metric-card">
+                <div class="metric-top">
+                    <span>UNCLASSIFIED</span>
+                    <span class="severity-symbol unknown-symbol">?</span>
+                </div>
+                <div class="metric-number" id="unknown-count">—</div>
+                <div class="metric-foot">Severity not provided</div>
+            </article>
+        </section>
+
+        <section class="analysis-grid" id="overview-analysis">
+            <article class="panel severity-panel">
+                <div class="panel-heading">
+                    <div>
+                        <div class="eyebrow">DISTRIBUTION / 01</div>
+                        <h2>What did we find?</h2>
+                    </div>
+                    <span class="panel-code">SEVERITY</span>
+                </div>
+                <div id="severity-chart" class="severity-chart">
+                    <div class="empty-state">Loading security data...</div>
+                </div>
+                <div class="chart-note">
+                    Severity is based on the classification provided by each scanner.
+                </div>
+            </article>
+
+            <article class="panel scanner-panel">
+                <div class="panel-heading">
+                    <div>
+                        <div class="eyebrow">COVERAGE / 02</div>
+                        <h2>Where did we scan?</h2>
+                    </div>
+                    <span class="panel-code">TOOLS</span>
+                </div>
+                <div id="scanner-list" class="scanner-list">
+                    <div class="empty-state">Loading scanners...</div>
+                </div>
+            </article>
+        </section>
+
+
+        <section class="v3-intelligence" id="intelligence">
+            <div class="findings-heading">
+                <div><div class="eyebrow">SECURITY INTELLIGENCE / 04</div>
+                <h2>Operational intelligence</h2>
+                <p>Resolution posture, scan activity and audit trail.</p></div>
+                <div class="register-label">LIVE DATABASE METRICS</div>
+            </div>
+            <div class="v3-metrics">
+                <article class="v3-card"><span>RESOLVED FINDINGS</span><strong id="v3-fixed">—</strong><small id="v3-resolution">Resolution rate —</small></article>
+                <article class="v3-card"><span>ACTIVE FINDINGS</span><strong id="v3-active">—</strong><small>Open + in progress</small></article>
+                <article class="v3-card"><span>AVG. SCAN DURATION</span><strong id="v3-duration">—</strong><small>Recorded runs only</small></article>
+            </div>
+            <div class="panel v3-scans"><div class="panel-heading"><div><div class="eyebrow">EXECUTION LOG / 05</div><h2>Recent scan runs</h2></div><span class="panel-code">PIPELINE</span></div>
+            <div id="v3-scan-list" class="v3-scan-list">No scan history recorded yet.</div></div>
+        </section>
+
+        </div>
+
+        <section class="page-view" id="scanners-view">
+            <div class="page-heading">
+                <div>
+                    <div class="eyebrow">SECURITY TOOLS / 002</div>
+                    <h1>Know your<br>security tools<span>.</span></h1>
+                    <p class="intro">
+                        A consolidated view of the security scanners
+                        integrated into the DevSecOps pipeline.
+                    </p>
+                </div>
+                <div class="heading-stamp">
+                    <span>VANTA</span>
+                    <strong>03</strong>
+                    <small>SCANNERS</small>
+                </div>
+            </div>
+
+            <div class="scanner-overview">
+                <div>
+                    <span>INTEGRATED SCANNERS</span>
+                    <strong id="scanner-total">4</strong>
+                </div>
+                <div>
+                    <span>COLLECTED FINDINGS</span>
+                    <strong id="scanner-findings-total">49</strong>
+                </div>
+                <div>
+                    <span>PIPELINE COVERAGE</span>
+                    <strong>DEVSECOPS</strong>
+                </div>
+            </div>
+
+            <div class="scanner-detail-grid" id="scanner-detail-grid">
+                <div class="empty-state">Loading scanner information...</div>
+            </div>
+        </section>
+
+        <div class="page-view" id="findings-view">
+        <section class="findings-section" id="findings">
+            <div class="findings-heading">
+                <div>
+                    <div class="eyebrow">SECURITY REGISTER / 03</div>
+                    <h2>Findings <span id="finding-count">—</span></h2>
+                    <p>Search, filter and inspect individual results.</p>
+                </div>
+                <div class="register-label">ALL SCANNERS / ALL RESULTS</div>
+            </div>
+
+            <div class="filters">
+                <div class="search-box">
+                    <span>⌕</span>
+                    <input id="search" type="search"
+                           placeholder="Search CVE, title, package...">
+                </div>
+                <select id="severity-filter" aria-label="Filter by severity">
+                    <option value="">All severities</option>
+                    <option value="CRITICAL">Critical</option>
+                    <option value="HIGH">High</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="LOW">Low</option>
+                    <option value="INFO">Informational</option>
+                    <option value="UNKNOWN">Unknown</option>
+                </select>
+                <select id="scanner-filter" aria-label="Filter by scanner">
+                    <option value="">All scanners</option>
+                    <option value="trivy-image">Trivy Image</option>
+                    <option value="trivy-dependency">Trivy Dependencies</option>
+                    <option value="checkov">Checkov</option>
+                    <option value="owasp-zap">OWASP ZAP</option>
+                </select>
+                <select id="status-filter" aria-label="Filter by status">
+                    <option value="">All statuses</option>
+                    <option value="OPEN">Open</option>
+                    <option value="IN PROGRESS">In progress</option>
+                    <option value="FIXED">Fixed</option>
+                    <option value="FALSE POSITIVE">False positive</option>
+                </select>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>FINDING</th>
+                            <th>SCANNER</th>
+                            <th>SEVERITY</th>
+                            <th>STATUS</th>
+                            <th>LOCATION</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="findings-body">
+                        <tr><td colspan="6" class="empty-state">Loading findings...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-footer">
+                <span id="table-summary">Showing collected results</span>
+                <span>VANTA / SECURITY REGISTER</span>
+            </div>
+        </section>
+
+        </div>
+
+        <footer class="footer">
+            <span>VANTA — SECURITY INTELLIGENCE</span>
+            <span>BUILT FOR VISIBILITY. DESIGNED FOR CLARITY.</span>
+        </footer>
+    </main>
+</div>
+
+<div class="detail-overlay" id="detail-overlay">
+    <section class="detail-panel">
+        <button class="close-detail" id="close-detail" aria-label="Close details">×</button>
+        <div class="eyebrow">FINDING DETAILS</div>
+        <div id="detail-content"></div>
+    </section>
+</div>
+
+</body>
+</html>
