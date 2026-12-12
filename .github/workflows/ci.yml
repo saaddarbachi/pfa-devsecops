@@ -457,6 +457,7 @@ jobs:
 
           REPORT_DIR="$GITHUB_WORKSPACE/security/reports/staging"
           mkdir -p "$REPORT_DIR"
+          chmod 777 "$REPORT_DIR"
 
           docker run --rm \
             --network host \
@@ -464,8 +465,8 @@ jobs:
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py \
             -t http://127.0.0.1:8080 \
-            -J /zap/wrk/staging-zap-report.json \
-            -r /zap/wrk/staging-zap-report.html \
+            -J staging-zap-report.json \
+            -r staging-zap-report.html \
             -I
 
           echo "Checking generated ZAP reports..."
