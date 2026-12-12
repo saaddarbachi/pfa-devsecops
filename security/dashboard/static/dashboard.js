@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const PAGE_SIZE = 10;
 let page = 1, activeFilters = {}, currentItems = [];
-const scannerLabels = {"trivy-image":"Trivy Image","trivy-dependency":"Trivy Dependencies","checkov":"Checkov","owasp-zap":"OWASP ZAP","trivy":"Trivy"};
+const scannerLabels = {"trivy-image":"Trivy Image","trivy-dependency":"Trivy Dependencies","checkov":"Checkov","owasp-zap":"OWASP ZAP","semgrep":"Semgrep","gitleaks":"Gitleaks","trivy":"Trivy"};
 const severityLabels = {CRITICAL:"Critical",HIGH:"High",MEDIUM:"Medium",LOW:"Low",INFO:"Informational",UNKNOWN:"Unknown"};
 const severityOrder = ["CRITICAL","HIGH","MEDIUM","LOW","INFO","UNKNOWN"];
 function esc(v){return String(v ?? "").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
@@ -15,7 +15,7 @@ function renderSummary(s){
  $("unknown-count").textContent=s.by_severity.UNKNOWN||0;
  const entries=severityOrder.map(k=>[k,s.by_severity[k]||0]).filter(x=>x[1]), max=Math.max(1,...entries.map(x=>x[1]));
  $("severity-chart").innerHTML=entries.map(([k,n])=>`<div class="severity-row"><div class="severity-label"><span>${severityLabels[k]}</span><strong>${n}</strong></div><div class="bar-track"><div class="bar-fill bar-${k}" style="width:${n/max*100}%"></div></div></div>`).join("")||'<p>No findings.</p>';
- $("scanner-list").innerHTML=["trivy-image","trivy-dependency","checkov","owasp-zap"].map((k,i)=>`<div class="scanner-item"><div class="scanner-name"><span class="scanner-mark">0${i+1}</span>${scannerName(k)}</div><span class="scanner-count">${s.by_scanner[k]||0}</span></div>`).join("");
+ $("scanner-list").innerHTML=["trivy-image","trivy-dependency","checkov","owasp-zap","semgrep","gitleaks"].map((k,i)=>`<div class="scanner-item"><div class="scanner-name"><span class="scanner-mark">0${i+1}</span>${scannerName(k)}</div><span class="scanner-count">${s.by_scanner[k]||0}</span></div>`).join("");
   renderScannerPage(s);
 }
 
@@ -35,6 +35,14 @@ const scannerDescriptions = {
  "owasp-zap": {
    purpose: "Dynamic Application Security Testing",
    detail: "Analyzes the running web application for potential security weaknesses."
+ },
+ "semgrep": {
+   purpose: "Static Application Security Testing",
+   detail: "Analyzes source code to identify security vulnerabilities and insecure coding patterns."
+ },
+ "gitleaks": {
+   purpose: "Secret Detection",
+   detail: "Scans source code and Git history for exposed credentials, tokens and sensitive secrets."
  }
 };
 
@@ -42,7 +50,7 @@ function renderScannerPage(s) {
  const grid = $("scanner-detail-grid");
  if (!grid) return;
 
- const keys = ["trivy-image","trivy-dependency","checkov","owasp-zap"];
+ const keys = ["trivy-image","trivy-dependency","checkov","owasp-zap","semgrep","gitleaks"];
  const total = keys.reduce((n,k) => n + (s.by_scanner[k] || 0), 0);
 
  $("scanner-total").textContent = keys.length;

@@ -194,6 +194,44 @@ class VulnerabilityNormalizer:
         return findings
 
     @classmethod
+    def normalize_semgrep(cls, report):
+        findings = []
+
+        severity_map = {
+            "ERROR": "HIGH",
+            "WARNING": "MEDIUM",
+            "INFO": "LOW",
+        }
+
+        for result in report.get("results") or []:
+            check_id = result.get("check_id") or "unknown-rule"
+            extra = result.get("extra") or {}
+            start = result.get("start") or {}
+
+            file_path = result.get("path") or "Unknown file"
+            line = start.get("line")
+            location = f"{file_path}:{line}" if line else file_path
+
+            metadata = extra.get("metadata") or {}
+            severity = severity_map.get(
+                str(extra.get("severity") or "").upper(),
+                "UNKNOWN",
+            )
+
+            findings.append(
+                cls.create_finding(
+                    scanner="semgrep",
+                    finding_id=f"{check_id}:{location}",
+                    title=check_id,
+                    severity=severity,
+                    description=extra.get("message") or metadata.get("shortDescription") or "",
+                    location=location,
+                )
+            )
+
+        return findings
+
+    @classmethod
     def normalize(cls, scanner, report):
         scanner = scanner.lower()
 
@@ -205,6 +243,9 @@ class VulnerabilityNormalizer:
 
         if scanner == "gitleaks":
             return cls.normalize_gitleaks(report)
+
+        if scanner == "semgrep":
+            return cls.normalize_semgrep(report)
 
         if scanner in {"zap", "owasp-zap"}:
             return cls.normalize_zap(report)

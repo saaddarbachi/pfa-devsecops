@@ -47,7 +47,7 @@ def main():
         "--scanner",
         required=True,
         choices=["trivy", "trivy-image", "trivy-dependency",
-                 "checkov", "zap", "owasp-zap", "gitleaks"],
+                 "checkov", "zap", "owasp-zap", "gitleaks", "semgrep"],
         help="Nom du scanner",
     )
 
