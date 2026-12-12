@@ -119,6 +119,9 @@ jobs:
     name: Trivy Docker Image Scanning
     runs-on: ubuntu-latest
 
+    outputs:
+      image_digest: ${{ steps.publish.outputs.image_digest }}
+
     permissions:
       contents: read
       id-token: write
@@ -146,6 +149,7 @@ jobs:
             --password-stdin
 
       - name: Push Docker image to GHCR
+        id: publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           IMAGE: ghcr.io/${{ github.repository }}
@@ -169,6 +173,7 @@ jobs:
           IMAGE_DIGEST="$IMAGE@$DIGEST"
 
           echo "IMAGE_DIGEST=$IMAGE_DIGEST" >> "$GITHUB_ENV"
+          echo "image_digest=$IMAGE_DIGEST" >> "$GITHUB_OUTPUT"
 
           echo "Published image: $IMAGE_DIGEST"
 
@@ -292,7 +297,7 @@ jobs:
           retention-days: 30
 
   # ==========================================
-  # 7. DAST - OWASP ZAP
+  # 7. INITIAL DAST - OWASP ZAP
   # ==========================================
   zap-dast:
     name: OWASP ZAP DAST Scan
@@ -349,3 +354,133 @@ jobs:
             zap/wrk/zap-report.html
           if-no-files-found: warn
           retention-days: 30
+
+  # ==========================================
+  # 8. STAGING DEPLOYMENT + DAST
+  # ==========================================
+  staging-dast:
+    name: Staging Deployment and DAST
+    runs-on: ubuntu-latest
+    needs:
+      - test
+      - secret-scan
+      - sast
+      - dependency-scan
+      - docker-image-scan
+      - checkov
+      - zap-dast
+    timeout-minutes: 15
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+
+    env:
+      IMAGE_DIGEST: ${{ needs.docker-image-scan.outputs.image_digest }}
+
+    steps:
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v4.1.0
+
+      # ======================================
+      # VERIFY IMAGE BEFORE DEPLOYMENT
+      # ======================================
+      - name: Verify image signature
+        run: |
+          set -euo pipefail
+
+          if [ -z "$IMAGE_DIGEST" ]; then
+            echo "ERROR: Image digest is missing"
+            exit 1
+          fi
+
+          cosign verify "$IMAGE_DIGEST" \
+            --certificate-identity "https://github.com/saaddarbachi/pfa-devsecops/.github/workflows/ci.yml@refs/heads/main" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+
+      # ======================================
+      # PULL VERIFIED IMAGE
+      # ======================================
+      - name: Pull signed image from GHCR
+        run: |
+          docker pull "$IMAGE_DIGEST"
+
+      # ======================================
+      # DEPLOY STAGING CONTAINER
+      # ======================================
+      - name: Deploy application to Staging
+        run: |
+          docker run -d \
+            --name pfa-devsecops-staging \
+            --restart=no \
+            -p 127.0.0.1:8080:5000 \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            --security-opt no-new-privileges:true \
+            --cap-drop ALL \
+            "$IMAGE_DIGEST"
+
+      # ======================================
+      # APPLICATION HEALTH CHECK
+      # ======================================
+      - name: Wait for application health
+        run: |
+          set -e
+
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8080/health; then
+              echo "Staging application is healthy"
+              exit 0
+            fi
+
+            echo "Waiting for application..."
+            sleep 2
+          done
+
+          echo "ERROR: Staging health check failed"
+          docker logs pfa-devsecops-staging
+          exit 1
+
+      # ======================================
+      # OWASP ZAP ON STAGING
+      # ======================================
+      - name: Prepare Staging security reports
+        run: |
+          mkdir -p security/reports/staging
+
+      - name: Run OWASP ZAP Staging Baseline Scan
+        run: |
+          docker run --rm \
+            --network host \
+            -v "$PWD/security/reports/staging:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+            -t http://127.0.0.1:8080 \
+            -J staging-zap-report.json \
+            -r staging-zap-report.html \
+            -I
+
+      # ======================================
+      # UPLOAD STAGING REPORTS
+      # ======================================
+      - name: Upload Staging DAST reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-dast-reports
+          path: |
+            security/reports/staging/staging-zap-report.json
+            security/reports/staging/staging-zap-report.html
+          if-no-files-found: warn
+          retention-days: 30
+
+      # ======================================
+      # CLEANUP STAGING CONTAINER
+      # ======================================
+      - name: Stop and remove Staging container
+        if: always()
+        run: |
+          docker rm -f pfa-devsecops-staging || true

@@ -1,0 +1,43 @@
+
+services:
+  web:
+    image: ${IMAGE_NAME}:${IMAGE_TAG}
+    container_name: pfa-devsecops-staging
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:8080:5000"
+
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    networks:
+      - staging-network
+
+networks:
+  staging-network:
+    driver: bridge
+
