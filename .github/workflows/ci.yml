@@ -453,15 +453,28 @@ jobs:
 
       - name: Run OWASP ZAP Staging Baseline Scan
         run: |
+          set -euo pipefail
+
+          REPORT_DIR="$GITHUB_WORKSPACE/security/reports/staging"
+          mkdir -p "$REPORT_DIR"
+
           docker run --rm \
             --network host \
-            -v "$PWD/security/reports/staging:/zap/wrk:rw" \
+            -v "$REPORT_DIR:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py \
             -t http://127.0.0.1:8080 \
-            -J staging-zap-report.json \
-            -r staging-zap-report.html \
+            -J /zap/wrk/staging-zap-report.json \
+            -r /zap/wrk/staging-zap-report.html \
             -I
+
+          echo "Checking generated ZAP reports..."
+          ls -lah "$REPORT_DIR"
+
+          test -s "$REPORT_DIR/staging-zap-report.json"
+          test -s "$REPORT_DIR/staging-zap-report.html"
+
+          echo "Both ZAP reports were generated successfully."
 
       # ======================================
       # UPLOAD STAGING REPORTS
