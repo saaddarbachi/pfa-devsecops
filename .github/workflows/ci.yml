@@ -135,7 +135,9 @@ jobs:
             -t pfa-devsecops:ci \
             .
 
-      # Publish only on pushes to main
+      # ======================================
+      # PUBLISH IMAGE TO GHCR
+      # ======================================
       - name: Login to GitHub Container Registry
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
@@ -149,32 +151,45 @@ jobs:
           IMAGE: ghcr.io/${{ github.repository }}
           TAG: ${{ github.sha }}
         run: |
+          set -euo pipefail
+
           docker tag pfa-devsecops:ci "$IMAGE:$TAG"
-          docker push "$IMAGE:$TAG"
 
-          IMAGE_DIGEST=$(docker image inspect "$IMAGE:$TAG" \
-            --format='{{index .RepoDigests 0}}')
+          docker push "$IMAGE:$TAG" 2>&1 | tee push.log
 
-          if [ -z "$IMAGE_DIGEST" ]; then
-            echo "ERROR: Unable to retrieve image digest"
+          DIGEST=$(grep -Eo 'digest: sha256:[0-9a-f]{64}' push.log \
+            | tail -n 1 \
+            | awk '{print $2}')
+
+          if [ -z "$DIGEST" ]; then
+            echo "ERROR: Could not retrieve GHCR image digest"
             exit 1
           fi
 
+          IMAGE_DIGEST="$IMAGE@$DIGEST"
+
           echo "IMAGE_DIGEST=$IMAGE_DIGEST" >> "$GITHUB_ENV"
+
           echo "Published image: $IMAGE_DIGEST"
 
-      # Install Cosign
+      # ======================================
+      # COSIGN INSTALLATION
+      # ======================================
       - name: Install Cosign
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: sigstore/cosign-installer@v4.1.0
 
-      # Keyless image signing with GitHub OIDC
+      # ======================================
+      # KEYLESS IMAGE SIGNING
+      # ======================================
       - name: Sign Docker image with Cosign
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           cosign sign --yes "$IMAGE_DIGEST"
 
-      # Verify the signature
+      # ======================================
+      # SIGNATURE VERIFICATION
+      # ======================================
       - name: Verify Docker image signature
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
@@ -182,7 +197,9 @@ jobs:
             --certificate-identity "https://github.com/saaddarbachi/pfa-devsecops/.github/workflows/ci.yml@refs/heads/main" \
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
 
-      # Generate SBOM
+      # ======================================
+      # SBOM GENERATION
+      # ======================================
       - name: Generate CycloneDX SBOM
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -201,7 +218,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # Complete vulnerability report
+      # ======================================
+      # COMPLETE VULNERABILITY REPORT
+      # ======================================
       - name: Generate complete Trivy Docker image report
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -213,7 +232,9 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "0"
 
-      # Quality gate: fixable HIGH and CRITICAL vulnerabilities
+      # ======================================
+      # TRIVY QUALITY GATE
+      # ======================================
       - name: Trivy Docker image quality gate
         uses: aquasecurity/trivy-action@v0.36.0
         with:
