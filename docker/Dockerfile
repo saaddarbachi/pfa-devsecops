@@ -1,12 +1,15 @@
-
 FROM python:3.12-slim
+
+# Update system packages to apply security fixes
+RUN apt-get update && \
+    apt-get upgrade -y && \
+    rm -rf /var/lib/apt/lists/*
 
 # Prevent Python from writing bytecode files
 ENV PYTHONDONTWRITEBYTECODE=1
 
 # Display Python logs immediately
 ENV PYTHONUNBUFFERED=1
-
 WORKDIR /app
 
 # Install application dependencies

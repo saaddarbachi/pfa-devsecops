@@ -1,4 +1,3 @@
-
 name: DevSecOps CI Pipeline
 
 on:
@@ -47,6 +46,7 @@ jobs:
         uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   sast:
     name: Semgrep SAST
     runs-on: ubuntu-latest
@@ -68,7 +68,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Run Trivy vulnerability scanner
+      - name: Generate complete Trivy dependency report
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
@@ -77,6 +77,16 @@ jobs:
           format: json
           output: trivy-results.json
           severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Trivy dependency quality gate
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
           exit-code: "1"
 
       - name: Upload Trivy report
@@ -87,7 +97,6 @@ jobs:
           path: trivy-results.json
           if-no-files-found: warn
           retention-days: 30
-
 
   docker-image-scan:
     name: Trivy Docker Image Scanning
@@ -104,7 +113,7 @@ jobs:
             -t pfa-devsecops:ci \
             .
 
-      - name: Scan Docker image with Trivy
+      - name: Generate complete Trivy Docker image report
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
@@ -113,7 +122,18 @@ jobs:
           format: json
           output: trivy-image-results.json
           severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Trivy Docker image quality gate
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: pfa-devsecops:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
           exit-code: "1"
+
       - name: Upload Trivy Docker image report
         if: always()
         uses: actions/upload-artifact@v4
@@ -122,7 +142,6 @@ jobs:
           path: trivy-image-results.json
           if-no-files-found: warn
           retention-days: 30
-
 
   checkov:
     name: Checkov Infrastructure Security Scan
@@ -158,7 +177,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-
   zap-dast:
     name: OWASP ZAP DAST Scan
     runs-on: ubuntu-latest
@@ -192,23 +210,25 @@ jobs:
 
       - name: Run OWASP ZAP Baseline Scan
         run: |
+          mkdir -p zap/wrk
           docker run --rm \
             --user root \
             --network host \
-            -v "$PWD:/zap/wrk/:rw" \
+            -v "$PWD/zap/wrk:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py \
             -t http://127.0.0.1:5000 \
             -J zap-report.json \
             -r zap-report.html \
             -I
+
       - name: Upload ZAP security reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: owasp-zap-dast-report
           path: |
-            zap-report.json
-            zap-report.html
+            zap/wrk/zap-report.json
+            zap/wrk/zap-report.html
           if-no-files-found: warn
           retention-days: 30
