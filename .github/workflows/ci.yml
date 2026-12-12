@@ -113,7 +113,7 @@ jobs:
           retention-days: 30
 
   # ==========================================
-  # 5. DOCKER IMAGE SCANNING + SBOM
+  # 5. DOCKER IMAGE + SBOM + COSIGN
   # ==========================================
   docker-image-scan:
     name: Trivy Docker Image Scanning
@@ -135,6 +135,54 @@ jobs:
             -t pfa-devsecops:ci \
             .
 
+      # Publish only on pushes to main
+      - name: Login to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io \
+            -u "${{ github.actor }}" \
+            --password-stdin
+
+      - name: Push Docker image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          TAG: ${{ github.sha }}
+        run: |
+          docker tag pfa-devsecops:ci "$IMAGE:$TAG"
+          docker push "$IMAGE:$TAG"
+
+          IMAGE_DIGEST=$(docker image inspect "$IMAGE:$TAG" \
+            --format='{{index .RepoDigests 0}}')
+
+          if [ -z "$IMAGE_DIGEST" ]; then
+            echo "ERROR: Unable to retrieve image digest"
+            exit 1
+          fi
+
+          echo "IMAGE_DIGEST=$IMAGE_DIGEST" >> "$GITHUB_ENV"
+          echo "Published image: $IMAGE_DIGEST"
+
+      # Install Cosign
+      - name: Install Cosign
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@v4.1.0
+
+      # Keyless image signing with GitHub OIDC
+      - name: Sign Docker image with Cosign
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          cosign sign --yes "$IMAGE_DIGEST"
+
+      # Verify the signature
+      - name: Verify Docker image signature
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          cosign verify "$IMAGE_DIGEST" \
+            --certificate-identity "https://github.com/saaddarbachi/pfa-devsecops/.github/workflows/ci.yml@refs/heads/main" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+
+      # Generate SBOM
       - name: Generate CycloneDX SBOM
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -153,6 +201,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # Complete vulnerability report
       - name: Generate complete Trivy Docker image report
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -164,6 +213,7 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "0"
 
+      # Quality gate: fixable HIGH and CRITICAL vulnerabilities
       - name: Trivy Docker image quality gate
         uses: aquasecurity/trivy-action@v0.36.0
         with:
