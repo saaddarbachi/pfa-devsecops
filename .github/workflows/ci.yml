@@ -1,3 +1,4 @@
+
 name: DevSecOps CI Pipeline
 
 on:
@@ -10,6 +11,10 @@ permissions:
   contents: read
 
 jobs:
+
+  # ==========================================
+  # 1. PYTHON TESTS
+  # ==========================================
   test:
     name: Run Python Tests
     runs-on: ubuntu-latest
@@ -32,6 +37,9 @@ jobs:
       - name: Run tests
         run: python -m pytest -v
 
+  # ==========================================
+  # 2. SECRET SCANNING - GITLEAKS
+  # ==========================================
   secret-scan:
     name: Gitleaks Secret Scanning
     runs-on: ubuntu-latest
@@ -47,6 +55,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # ==========================================
+  # 3. SAST - SEMGREP
+  # ==========================================
   sast:
     name: Semgrep SAST
     runs-on: ubuntu-latest
@@ -60,6 +71,9 @@ jobs:
         with:
           config: p/python
 
+  # ==========================================
+  # 4. DEPENDENCY SCANNING - TRIVY
+  # ==========================================
   dependency-scan:
     name: Trivy Dependency Scanning
     runs-on: ubuntu-latest
@@ -98,9 +112,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  # ==========================================
+  # 5. DOCKER IMAGE SCANNING + SBOM
+  # ==========================================
   docker-image-scan:
     name: Trivy Docker Image Scanning
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
 
     steps:
       - name: Checkout repository
@@ -112,6 +134,24 @@ jobs:
             -f docker/Dockerfile \
             -t pfa-devsecops:ci \
             .
+
+      - name: Generate CycloneDX SBOM
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: pfa-devsecops:ci
+          format: cyclonedx
+          output: sbom.cdx.json
+          exit-code: "0"
+
+      - name: Upload CycloneDX SBOM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyclonedx-sbom
+          path: sbom.cdx.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Generate complete Trivy Docker image report
         uses: aquasecurity/trivy-action@v0.36.0
@@ -143,6 +183,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  # ==========================================
+  # 6. INFRASTRUCTURE SECURITY - CHECKOV
+  # ==========================================
   checkov:
     name: Checkov Infrastructure Security Scan
     runs-on: ubuntu-latest
@@ -177,6 +220,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  # ==========================================
+  # 7. DAST - OWASP ZAP
+  # ==========================================
   zap-dast:
     name: OWASP ZAP DAST Scan
     runs-on: ubuntu-latest
