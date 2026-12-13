@@ -1,3 +1,4 @@
+
 import csv
 import io
 
@@ -148,3 +149,60 @@ def test_findings_csv_export(client):
 
     assert len(rows) == 2
     assert "finding_id" in rows[0]
+
+
+def test_summary_mttr_calculation(client):
+    with dashboard.get_db() as con:
+        finding = con.execute(
+            """
+            SELECT id
+            FROM findings
+            WHERE finding_id = 'TEST-001'
+            """
+        ).fetchone()
+
+        finding_id = finding["id"]
+
+        con.execute(
+            """
+            UPDATE findings
+            SET first_seen = '2026-12-10',
+                status = 'FIXED'
+            WHERE id = ?
+            """,
+            (finding_id,),
+        )
+
+        con.execute(
+            """
+            INSERT INTO finding_events
+                (finding_id, old_status, new_status, changed_at)
+            VALUES (?, 'OPEN', 'FIXED', '2026-12-13T10:00:00Z')
+            """,
+            (finding_id,),
+        )
+
+    response = client.get("/api/summary")
+
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["mttr_days"] == 3.42
+
+
+def test_summary_false_positive_rate(client):
+    with dashboard.get_db() as con:
+        con.execute(
+            """
+            UPDATE findings
+            SET status = 'FALSE POSITIVE'
+            WHERE finding_id = 'TEST-001'
+            """
+        )
+
+    response = client.get("/api/summary")
+
+    assert response.status_code == 200
+    data = response.get_json()
+
+    assert data["false_positive_count"] == 1
+    assert data["false_positive_rate"] == 50.0

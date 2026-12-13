@@ -1,8 +1,8 @@
+
 import argparse
 import json
 import subprocess
 import tempfile
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,7 +14,6 @@ from security.collector.normalizer import VulnerabilityNormalizer
 REPOSITORY = "saaddarbachi/pfa-devsecops"
 BRANCH = "main"
 
-# Artefact GitHub : scanner VANTA, fichier attendu
 ARTIFACTS = {
     "trivy-docker-image-report": ("trivy-image", "trivy-image-results.json"),
     "trivy-dependency-report": ("trivy-dependency", "trivy-results.json"),
@@ -23,6 +22,43 @@ ARTIFACTS = {
     "staging-dast-reports": ("owasp-zap", "staging-zap-report.json"),
     "semgrep-sast-report": ("semgrep", "semgrep-results.json"),
     "gitleaks-results.sarif": ("gitleaks", "results.sarif"),
+}
+
+SCAN_STEPS = {
+    "trivy-docker-image-report": {
+        "job": "Trivy Docker Image Scanning",
+        "steps": [
+            "Generate complete Trivy Docker image report",
+            "Trivy Docker image quality gate",
+        ],
+    },
+    "trivy-dependency-report": {
+        "job": "Trivy Dependency Scanning",
+        "steps": [
+            "Generate complete Trivy dependency report",
+            "Trivy dependency quality gate",
+        ],
+    },
+    "checkov-security-report": {
+        "job": "Checkov Infrastructure Security Scan",
+        "steps": ["Scan Dockerfile"],
+    },
+    "owasp-zap-dast-report": {
+        "job": "OWASP ZAP DAST Scan",
+        "steps": ["Run OWASP ZAP Baseline Scan"],
+    },
+    "staging-dast-reports": {
+        "job": "Staging Deployment and DAST",
+        "steps": ["Run OWASP ZAP Staging Baseline Scan"],
+    },
+    "semgrep-sast-report": {
+        "job": "Semgrep SAST",
+        "steps": ["Run Semgrep and generate JSON report"],
+    },
+    "gitleaks-results.sarif": {
+        "job": "Gitleaks Secret Scanning",
+        "steps": ["Run Gitleaks"],
+    },
 }
 
 MAX_REPORT_SIZE = 25 * 1024 * 1024
@@ -58,6 +94,72 @@ def latest_successful_run():
     return runs[0]
 
 
+def parse_timestamp(value):
+    if not value:
+        return None
+
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+
+
+def get_scan_durations(run_id):
+    data = gh_api(
+        f"repos/{REPOSITORY}/actions/runs/{run_id}/jobs?per_page=100"
+    )
+
+    jobs = {
+        job.get("name"): job
+        for job in data.get("jobs", [])
+    }
+
+    durations = {}
+
+    for artifact_name, configuration in SCAN_STEPS.items():
+        job = jobs.get(configuration["job"])
+
+        if not job:
+            durations[artifact_name] = None
+            continue
+
+        steps = {
+            step.get("name"): step
+            for step in job.get("steps", [])
+        }
+
+        total_seconds = 0.0
+        valid = True
+
+        for step_name in configuration["steps"]:
+            step = steps.get(step_name)
+
+            if not step or step.get("conclusion") != "success":
+                valid = False
+                break
+
+            started = parse_timestamp(step.get("started_at"))
+            completed = parse_timestamp(step.get("completed_at"))
+
+            if not started or not completed:
+                valid = False
+                break
+
+            seconds = (completed - started).total_seconds()
+
+            if seconds < 0:
+                valid = False
+                break
+
+            total_seconds += seconds
+
+        durations[artifact_name] = (
+            round(total_seconds, 3) if valid else None
+        )
+
+    return durations
+
+
 def ensure_import_table(database):
     with database.connect() as con:
         con.execute("""
@@ -90,10 +192,11 @@ def claim_artifact(database, run_id, artifact, scanner):
             return False
 
         if existing and existing["status"] == "PROCESSING":
-            # Autoriser la reprise si un ancien processus s'est interrompu.
             try:
                 started = datetime.fromisoformat(existing["imported_at"])
-                age = (datetime.now(timezone.utc) - started).total_seconds()
+                age = (
+                    datetime.now(timezone.utc) - started
+                ).total_seconds()
             except (TypeError, ValueError):
                 age = 0
 
@@ -113,8 +216,12 @@ def claim_artifact(database, run_id, artifact, scanner):
                  scanner, status, imported_at)
                 VALUES (?, ?, ?, ?, ?, 'PROCESSING', ?)
             """, (
-                REPOSITORY, run_id, artifact["id"],
-                artifact["name"], scanner, now
+                REPOSITORY,
+                run_id,
+                artifact["id"],
+                artifact["name"],
+                scanner,
+                now,
             ))
 
         return True
@@ -129,8 +236,12 @@ def finish_artifact(database, run_id, artifact_id, status, error=""):
             SET status=?, imported_at=?, error=?
             WHERE repository=? AND workflow_run_id=? AND artifact_id=?
         """, (
-            status, imported_at, error[:2000],
-            REPOSITORY, run_id, artifact_id
+            status,
+            imported_at,
+            error[:2000],
+            REPOSITORY,
+            run_id,
+            artifact_id,
         ))
 
 
@@ -161,27 +272,41 @@ def find_report(directory, expected_name):
     report = matches[0]
 
     if not report.is_file() or report.stat().st_size > MAX_REPORT_SIZE:
-        raise RuntimeError("Rapport invalide ou taille supérieure à 25 Mo.")
+        raise RuntimeError(
+            "Rapport invalide ou taille supérieure à 25 Mo."
+        )
 
     return report
 
 
-def import_report(database, scanner, report_path):
+def import_report(
+    database,
+    scanner,
+    report_path,
+    duration_seconds=None,
+):
     parsed = ReportParser.parse(report_path, scanner)
+
     findings = VulnerabilityNormalizer.normalize(
-        scanner, parsed["data"]
+        scanner,
+        parsed["data"],
     )
 
     # Séparer les résultats OWASP ZAP de production et de staging.
-    if scanner == "owasp-zap" and report_path.name == "staging-zap-report.json":
+    if (
+        scanner == "owasp-zap"
+        and report_path.name == "staging-zap-report.json"
+    ):
         for finding in findings:
             finding["package"] = "staging"
 
     result = database.insert_findings(findings)
+
     database.record_scan_run(
         scanner=scanner,
         report_name=report_path.name,
         findings_count=len(findings),
+        duration_seconds=duration_seconds,
         status="COMPLETED",
     )
 
@@ -191,7 +316,9 @@ def import_report(database, scanner, report_path):
         "findings": len(findings),
         "inserted": result["inserted"],
         "updated": result["updated"],
+        "duration_seconds": duration_seconds,
     }
+
 
 def synchronize():
     database = SecurityDatabase()
@@ -200,9 +327,13 @@ def synchronize():
     run = latest_successful_run()
     run_id = run["id"]
 
+    # Durées calculées uniquement à partir des étapes des scanners.
+    scan_durations = get_scan_durations(run_id)
+
     artifacts_data = gh_api(
         f"repos/{REPOSITORY}/actions/runs/{run_id}/artifacts"
     )
+
     artifacts = {
         item["name"]: item
         for item in artifacts_data.get("artifacts", [])
@@ -234,22 +365,47 @@ def synchronize():
                 destination = root / str(artifact["id"])
                 destination.mkdir(parents=True, exist_ok=True)
 
-                download_artifact(run_id, artifact_name, destination)
-                report_path = find_report(destination, expected_file)
+                download_artifact(
+                    run_id,
+                    artifact_name,
+                    destination,
+                )
 
-                result = import_report(database, scanner, report_path)
+                report_path = find_report(
+                    destination,
+                    expected_file,
+                )
+
+                duration = scan_durations.get(artifact_name)
+
+                result = import_report(
+                    database,
+                    scanner,
+                    report_path,
+                    duration_seconds=duration,
+                )
+
                 result["artifact"] = artifact_name
                 results.append(result)
 
                 finish_artifact(
-                    database, run_id, artifact["id"], "COMPLETED"
+                    database,
+                    run_id,
+                    artifact["id"],
+                    "COMPLETED",
                 )
 
             except Exception as error:
                 message = str(error)
+
                 finish_artifact(
-                    database, run_id, artifact["id"], "FAILED", message
+                    database,
+                    run_id,
+                    artifact["id"],
+                    "FAILED",
+                    message,
                 )
+
                 errors.append({
                     "artifact": artifact_name,
                     "error": message,
@@ -259,6 +415,7 @@ def synchronize():
         "repository": REPOSITORY,
         "workflow_run_id": run_id,
         "commit": run.get("head_sha"),
+        "scan_durations": scan_durations,
         "imported": results,
         "skipped": skipped,
         "errors": errors,
@@ -273,12 +430,20 @@ def main():
 
     try:
         result = synchronize()
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+
+        print(json.dumps(
+            result,
+            indent=2,
+            ensure_ascii=False,
+        ))
+
         if result["errors"]:
             raise SystemExit(1)
+
     except subprocess.CalledProcessError as error:
         detail = error.stderr.strip() if error.stderr else str(error)
         raise SystemExit(f"GitHub CLI error: {detail}")
+
     except Exception as error:
         raise SystemExit(f"Synchronization failed: {error}")
 

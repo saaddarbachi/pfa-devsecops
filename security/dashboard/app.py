@@ -222,13 +222,13 @@ def api_summary():
         fixed = con.execute("""
             SELECT COUNT(*)
             FROM findings
-            WHERE status='FIXED'
+            WHERE status = 'FIXED'
         """).fetchone()[0]
 
         active = con.execute("""
             SELECT COUNT(*)
             FROM findings
-            WHERE status IN ('OPEN','IN PROGRESS')
+            WHERE status IN ('OPEN', 'IN PROGRESS')
         """).fetchone()[0]
 
         history = con.execute("""
@@ -259,6 +259,35 @@ def api_summary():
             SELECT AVG(duration_seconds)
             FROM scan_runs
             WHERE duration_seconds IS NOT NULL
+        """).fetchone()[0]
+
+        false_positive_count = con.execute("""
+            SELECT COUNT(*)
+            FROM findings
+            WHERE status = 'FALSE POSITIVE'
+        """).fetchone()[0]
+
+        # MTTR: uniquement les findings actuellement FIXED.
+        # On utilise le premier événement de résolution enregistré.
+        mttr_days = con.execute("""
+            SELECT AVG(
+                julianday(fixed.first_fixed_at) -
+                julianday(f.first_seen)
+            )
+            FROM findings f
+            JOIN (
+                SELECT
+                    finding_id,
+                    MIN(changed_at) AS first_fixed_at
+                FROM finding_events
+                WHERE new_status = 'FIXED'
+                GROUP BY finding_id
+            ) fixed ON fixed.finding_id = f.id
+            WHERE f.status = 'FIXED'
+              AND julianday(fixed.first_fixed_at) IS NOT NULL
+              AND julianday(f.first_seen) IS NOT NULL
+              AND julianday(fixed.first_fixed_at)
+                  >= julianday(f.first_seen)
         """).fetchone()[0]
 
     return jsonify({
@@ -298,6 +327,19 @@ def api_summary():
             round(durations, 2)
             if durations is not None
             else None
+        ),
+
+        "mttr_days": (
+            round(mttr_days, 2)
+            if mttr_days is not None
+            else None
+        ),
+
+        "false_positive_count": false_positive_count,
+
+        "false_positive_rate": (
+            round((false_positive_count / total) * 100, 1)
+            if total else 0
         ),
     })
 
@@ -621,10 +663,13 @@ def github_sync():
 @app.route("/health")
 @app.route("/api/health")
 def health():
+
     try:
         with get_db() as con:
             con.execute("SELECT 1")
+
         database_status = True
+
     except sqlite3.Error:
         database_status = False
 

@@ -179,17 +179,60 @@ loadDashboard();
 
 async function loadV3Intelligence(){
   try{
-    const r=await fetch("/api/summary"); if(!r.ok) return;
-    const s=await r.json();
-    if($("v3-fixed")) $("v3-fixed").textContent=s.fixed;
-    if($("v3-active")) $("v3-active").textContent=s.active;
-    if($("v3-resolution")) $("v3-resolution").textContent=`Resolution rate ${s.resolution_rate}%`;
-    if($("v3-duration")) $("v3-duration").textContent=s.average_scan_duration===null?"—":`${s.average_scan_duration}s`;
-    if($("v3-scan-list")) $("v3-scan-list").innerHTML=s.recent_scans.length?s.recent_scans.map(x=>`
-      <div class="v3-scan-row"><strong>${esc(x.scanner)}</strong><span>${esc(x.report_name||"Report")}</span>
-      <small>${esc(x.findings_count)} findings</small><small>${esc(x.started_at)}</small></div>`).join(""):'No scan history recorded yet. New scans will appear here.';
-  }catch(e){console.error("VANTA V3 metrics:",e);}
+    const r = await fetch("/api/summary");
+    if(!r.ok) return;
+
+    const s = await r.json();
+
+    if($("v3-fixed"))
+      $("v3-fixed").textContent = s.fixed;
+
+    if($("v3-active"))
+      $("v3-active").textContent = s.active;
+
+    if($("v3-resolution"))
+      $("v3-resolution").textContent =
+        `Resolution rate ${s.resolution_rate}%`;
+
+    if($("v3-duration"))
+      $("v3-duration").textContent =
+        s.average_scan_duration === null
+          ? "—"
+          : `${s.average_scan_duration}s`;
+
+    if($("v3-mttr"))
+      $("v3-mttr").textContent =
+        s.mttr_days === null
+          ? "—"
+          : `${s.mttr_days} days`;
+
+    if($("v3-false-positive-rate"))
+      $("v3-false-positive-rate").textContent =
+        `${s.false_positive_rate}%`;
+
+    if($("v3-false-positive-count"))
+      $("v3-false-positive-count").textContent =
+        `False positives: ${s.false_positive_count}`;
+
+    if($("v3-scan-list"))
+      $("v3-scan-list").innerHTML =
+        s.recent_scans.length
+          ? s.recent_scans.map(x => `
+              <div class="v3-scan-row">
+                <strong>${esc(x.scanner)}</strong>
+                <span>${esc(x.report_name || "Report")}</span>
+                <small>${esc(x.findings_count)} findings</small>
+                <small>${esc(x.started_at)}</small>
+              </div>
+            `).join("")
+          : "No scan history recorded yet. New scans will appear here.";
+
+  } catch(e) {
+    console.error("VANTA V3 metrics:", e);
+  }
 }
+
+
 loadV3Intelligence();
 
 const initialView = location.hash.replace("#","");

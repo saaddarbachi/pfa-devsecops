@@ -296,13 +296,12 @@ jobs:
       - name: Install Checkov
         run: |
           python -m pip install --upgrade pip
-          pip install checkov
+          pip install checkov==3.4.15
 
       - name: Scan Dockerfile
         run: |
           checkov -f docker/Dockerfile \
             --framework dockerfile \
-            --soft-fail \
             --output json > checkov-results.json
 
       - name: Upload Checkov report
