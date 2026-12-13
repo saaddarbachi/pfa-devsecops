@@ -23,6 +23,9 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
 
+    volumes:
+      - vanta-data:/data
+
     healthcheck:
       test:
         - CMD
@@ -41,3 +44,5 @@ networks:
   staging-network:
     driver: bridge
 
+volumes:
+  vanta-data:
