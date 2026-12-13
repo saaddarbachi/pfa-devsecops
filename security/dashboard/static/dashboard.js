@@ -194,3 +194,49 @@ loadV3Intelligence();
 
 const initialView = location.hash.replace("#","");
 switchView(["overview","findings","scanners"].includes(initialView) ? initialView : "overview");
+
+async function syncGithubActions() {
+    const button = $("github-sync-btn");
+    const icon = $("github-sync-icon");
+    const status = $("github-sync-status");
+
+    if (!button || button.disabled) return;
+
+    button.disabled = true;
+    icon.textContent = "⟳";
+    status.textContent = "Synchronizing...";
+
+    try {
+        const response = await fetch("/api/github/sync", {
+            method: "POST"
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Synchronization failed");
+        }
+
+        const imported = data.imported?.length || 0;
+        const skipped = data.skipped?.length || 0;
+        const errors = data.errors?.length || 0;
+
+        status.textContent =
+            `Imported: ${imported} | Skipped: ${skipped} | Errors: ${errors}`;
+
+        await Promise.all([
+            loadSummary(),
+            loadFindings(),
+            loadV3Intelligence()
+        ]);
+
+    } catch (error) {
+        status.textContent = "Sync failed: " + error.message;
+        console.error("VANTA GitHub sync:", error);
+    } finally {
+        button.disabled = false;
+        icon.textContent = "↻";
+    }
+}
+
+$("github-sync-btn").addEventListener("click", syncGithubActions);

@@ -953,3 +953,53 @@ tbody tr:hover { background: #eef0f8; }
     line-height: 1.8;
     overflow-wrap: anywhere;
 }
+
+/* VANTA GitHub Actions Sync */
+.github-sync-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px;
+    border: 1px solid var(--cobalt);
+    background: var(--cobalt);
+    color: #fff;
+    font: 10px var(--mono);
+    letter-spacing: .6px;
+    cursor: pointer;
+    transition: opacity .2s ease, background .2s ease;
+}
+
+.github-sync-btn:hover {
+    opacity: .85;
+}
+
+.github-sync-btn:disabled {
+    opacity: .55;
+    cursor: wait;
+}
+
+#github-sync-icon {
+    font-size: 15px;
+}
+
+#github-sync-status {
+    font: 9px var(--mono);
+    color: var(--muted);
+    letter-spacing: 0;
+}
+
+@media (max-width: 600px) {
+    .topbar-right {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    #github-sync-status {
+        display: none;
+    }
+
+    .github-sync-btn {
+        padding: 7px 9px;
+        font-size: 8px;
+    }
+}
