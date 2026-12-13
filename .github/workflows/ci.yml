@@ -331,19 +331,22 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install application dependencies
+      - name: Install VANTA dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r security/dashboard/requirements.txt
 
-      - name: Start Flask application with Gunicorn
+      - name: Start VANTA with Gunicorn
+        env:
+          VANTA_DB_PATH: /tmp/vanta-zap.db
         run: |
-          gunicorn --bind 0.0.0.0:5000 app.app:app &
+          gunicorn --bind 0.0.0.0:5000 security.dashboard.app:app &
           for i in {1..30}; do
             if curl -fsS http://127.0.0.1:5000/health; then
               echo "Application is ready"
               break
             fi
+            echo "Waiting for VANTA (attempt $i/30)..."
             sleep 2
           done
           curl -fsS http://127.0.0.1:5000/health
@@ -437,6 +440,7 @@ jobs:
             -p 127.0.0.1:8080:5000 \
             --read-only \
             --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            --tmpfs /data:rw,noexec,nosuid,size=64m,uid=10001,gid=10001 \
             --security-opt no-new-privileges:true \
             --cap-drop ALL \
             "$IMAGE_DIGEST"
@@ -454,7 +458,7 @@ jobs:
               exit 0
             fi
 
-            echo "Waiting for application..."
+            echo "Waiting for application (attempt $i/30)..."
             sleep 2
           done
 

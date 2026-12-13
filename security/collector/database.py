@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from pathlib import Path
 
@@ -5,8 +6,13 @@ from pathlib import Path
 class SecurityDatabase:
     """Manage the SQLite database for security findings."""
 
-    def __init__(self, database_path="security/collector/security.db"):
-        self.database_path = Path(database_path)
+    def __init__(self, database_path=None):
+        if database_path is None:
+            database_path = os.environ.get(
+                "VANTA_DB_PATH",
+                str(Path(__file__).resolve().parent / "security.db")
+            )
+        self.database_path = Path(database_path).expanduser().resolve()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.initialize()
 

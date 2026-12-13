@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import os
 import csv
 import io
 import json
@@ -10,6 +11,8 @@ import threading
 
 from flask import Flask, jsonify, render_template, request, Response
 
+from security.collector.database import SecurityDatabase
+
 
 # ============================================================
 # CONFIGURATION
@@ -17,11 +20,10 @@ from flask import Flask, jsonify, render_template, request, Response
 
 app = Flask(__name__)
 
-DB_PATH = (
-    Path(__file__).resolve().parents[1]
-    / "collector"
-    / "security.db"
-)
+DB_PATH = Path(os.environ.get(
+    "VANTA_DB_PATH",
+    str(Path(__file__).resolve().parents[1] / "collector" / "security.db")
+)).expanduser().resolve()
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -58,6 +60,9 @@ def get_db():
 
 
 def ensure_schema():
+    # Initialise toutes les tables principales du collecteur.
+    SecurityDatabase(DB_PATH)
+
     with get_db() as con:
 
         con.execute("""
@@ -603,13 +608,20 @@ def github_sync():
 # HEALTH CHECK
 # ============================================================
 
+@app.route("/health")
 @app.route("/api/health")
 def health():
+    try:
+        with get_db() as con:
+            con.execute("SELECT 1")
+        database_status = True
+    except sqlite3.Error:
+        database_status = False
 
     return jsonify({
-        "status": "online",
-        "database": DB_PATH.exists(),
-    })
+        "status": "online" if database_status else "unhealthy",
+        "database": database_status,
+    }), 200 if database_status else 503
 
 
 # ============================================================

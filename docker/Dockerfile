@@ -1,32 +1,28 @@
 FROM python:3.12-slim
 
-# Update system packages to apply security fixes
-RUN apt-get update && \
-    apt-get upgrade -y && \
-    rm -rf /var/lib/apt/lists/*
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VANTA_DB_PATH=/data/security.db
 
-# Prevent Python from writing bytecode files
-ENV PYTHONDONTWRITEBYTECODE=1
-
-# Display Python logs immediately
-ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 
 # Install application dependencies
-COPY requirements.txt .
+COPY security/dashboard/requirements.txt ./requirements.txt
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Create a non-root user
-RUN addgroup --system appgroup && \
-    adduser --system --ingroup appgroup appuser
+# Create non-root user and persistent database directory
+RUN addgroup --system --gid 10001 appgroup && \
+    adduser --system --uid 10001 --ingroup appgroup appuser && \
+    mkdir -p /data && \
+    chown -R appuser:appgroup /data
 
-# Copy application files with correct ownership
-COPY --chown=appuser:appgroup app/ ./app/
+# Copy only the application source code
+COPY --chown=appuser:appgroup security/dashboard/ ./security/dashboard/
+COPY --chown=appuser:appgroup security/collector/ ./security/collector/
 
-# Switch to non-root user
 USER appuser
 
 EXPOSE 5000
 
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app.app:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--timeout", "120", "security.dashboard.app:app"]
