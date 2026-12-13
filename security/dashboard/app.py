@@ -471,6 +471,16 @@ def finding_history(finding_id):
 
     with get_db() as con:
 
+        finding = con.execute(
+            "SELECT id FROM findings WHERE id=?",
+            (finding_id,),
+        ).fetchone()
+
+        if finding is None:
+            return jsonify({
+                "error": "Finding not found"
+            }), 404
+
         rows = con.execute(
             """
             SELECT
