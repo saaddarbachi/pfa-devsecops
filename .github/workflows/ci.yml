@@ -411,6 +411,9 @@ jobs:
       IMAGE_DIGEST: ${{ needs.docker-image-scan.outputs.image_digest }}
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Install Cosign
         uses: sigstore/cosign-installer@v4.1.0
 
