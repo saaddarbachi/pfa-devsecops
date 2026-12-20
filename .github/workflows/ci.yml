@@ -281,7 +281,7 @@ jobs:
   # 6. INFRASTRUCTURE SECURITY - CHECKOV
   # ==========================================
   checkov:
-    name: Checkov Infrastructure Security Scan
+    name: Checkov and VANTA Infrastructure Security
     runs-on: ubuntu-latest
 
     steps:
@@ -293,23 +293,31 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Checkov
+      - name: Install Checkov and PyYAML
         run: |
           python -m pip install --upgrade pip
-          pip install checkov==3.4.15
+          pip install checkov==3.4.15 PyYAML==6.0.4
 
-      - name: Scan Dockerfile
+      - name: Validate Docker Compose configuration
         run: |
-          checkov -f docker/Dockerfile \
-            --framework dockerfile \
-            --output json > checkov-results.json
+          docker compose -f infra/staging/docker-compose.yml config --quiet
 
-      - name: Upload Checkov report
+      - name: Run VANTA Compose security validator
+        run: |
+          python security/collector/iac_validator.py --file infra/staging/docker-compose.yml --output iac-security-report.json
+
+      - name: Scan Dockerfile with Checkov
+        run: |
+          checkov -f docker/Dockerfile --framework dockerfile --output json > checkov-results.json
+
+      - name: Upload infrastructure security reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: checkov-security-report
-          path: checkov-results.json
+          name: infrastructure-security-reports
+          path: |
+            checkov-results.json
+            iac-security-report.json
           if-no-files-found: warn
           retention-days: 30
 

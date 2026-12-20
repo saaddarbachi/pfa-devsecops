@@ -20,3 +20,4 @@ backups/
 
 # Local virtual environments
 security/dashboard/.venv/
+/iac-security-report.json
