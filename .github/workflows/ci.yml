@@ -78,7 +78,7 @@ jobs:
 
       - name: Run Semgrep and generate JSON report
         run: |
-          semgrep scan --config p/python --json --output semgrep-results.json
+          semgrep scan --config p/python --severity ERROR --error --json --output semgrep-results.json
 
       - name: Upload Semgrep report
         if: always()
