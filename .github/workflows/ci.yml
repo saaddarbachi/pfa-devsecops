@@ -365,12 +365,13 @@ jobs:
             --user root \
             --network host \
             -v "$PWD/zap/wrk:/zap/wrk:rw" \
+            -v "$PWD/security/policy/zap-baseline.conf:/zap/policy/zap-baseline.conf:ro" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py \
             -t http://127.0.0.1:5000 \
+            -c /zap/policy/zap-baseline.conf \
             -J zap-report.json \
-            -r zap-report.html \
-            -I
+            -r zap-report.html
 
       - name: Upload ZAP security reports
         if: always()
@@ -491,12 +492,13 @@ jobs:
           docker run --rm \
             --network host \
             -v "$REPORT_DIR:/zap/wrk:rw" \
+            -v "$GITHUB_WORKSPACE/security/policy/zap-baseline.conf:/zap/policy/zap-baseline.conf:ro" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py \
             -t http://127.0.0.1:8080 \
+            -c /zap/policy/zap-baseline.conf \
             -J staging-zap-report.json \
-            -r staging-zap-report.html \
-            -I
+            -r staging-zap-report.html
 
           echo "Checking generated ZAP reports..."
           ls -lah "$REPORT_DIR"
