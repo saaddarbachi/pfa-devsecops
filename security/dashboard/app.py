@@ -18,7 +18,30 @@ from security.collector.database import SecurityDatabase
 # CONFIGURATION
 # ============================================================
 
+
 app = Flask(__name__)
+
+
+@app.after_request
+def add_security_headers(response):
+    """Apply security headers to every dashboard response."""
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "frame-ancestors 'none'; "
+        "form-action 'self'"
+    )
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=()"
+    )
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    return response
+
 
 DB_PATH = Path(os.environ.get(
     "VANTA_DB_PATH",

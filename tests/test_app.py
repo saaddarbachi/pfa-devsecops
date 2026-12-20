@@ -206,3 +206,21 @@ def test_summary_false_positive_rate(client):
 
     assert data["false_positive_count"] == 1
     assert data["false_positive_rate"] == 50.0
+
+
+@pytest.mark.parametrize("endpoint", ["/", "/missing-security-test"])
+def test_security_headers(client, endpoint):
+    response = client.get(endpoint)
+
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["Content-Security-Policy"] == (
+        "default-src 'self'; object-src 'none'; base-uri 'self'; "
+        "frame-ancestors 'none'; form-action 'self'"
+    )
+    assert response.headers["Permissions-Policy"] == (
+        "camera=(), microphone=(), geolocation=()"
+    )
+    assert response.headers["Cross-Origin-Opener-Policy"] == "same-origin"
+    assert response.headers["Cross-Origin-Embedder-Policy"] == "require-corp"
+    assert response.headers["Cross-Origin-Resource-Policy"] == "same-origin"
