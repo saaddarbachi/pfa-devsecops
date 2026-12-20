@@ -1,0 +1,41 @@
+---
+- name: Deploy VANTA with Ansible and Docker Compose
+  hosts: local
+  connection: local
+  gather_facts: false
+
+  vars:
+    project_dir: "{{ playbook_dir }}"
+    compose_file: "{{ project_dir }}/docker-compose.yml"
+
+  tasks:
+    - name: Check Docker CLI availability
+      ansible.builtin.command:
+        cmd: docker --version
+      changed_when: false
+
+    - name: Check Docker Compose availability
+      ansible.builtin.command:
+        cmd: docker compose version
+      changed_when: false
+
+    - name: Validate VANTA Compose configuration
+      ansible.builtin.command:
+        cmd: docker compose -f {{ compose_file }} config --quiet
+      changed_when: false
+
+    - name: Pull the pinned VANTA image
+      ansible.builtin.command:
+        cmd: docker compose -f {{ compose_file }} pull
+      register: image_pull
+      changed_when: "'Downloaded newer image' in image_pull.stdout or 'Pull complete' in image_pull.stdout"
+
+    - name: Deploy VANTA
+      ansible.builtin.command:
+        cmd: docker compose -f {{ compose_file }} up -d
+      register: deployment
+      changed_when: "'Started' in deployment.stderr or 'Created' in deployment.stderr or 'Recreated' in deployment.stderr"
+
+    - name: Display deployment result
+      ansible.builtin.debug:
+        msg: "VANTA Ansible demo deployment command completed."

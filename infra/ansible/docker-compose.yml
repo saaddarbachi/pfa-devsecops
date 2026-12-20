@@ -1,0 +1,43 @@
+services:
+  vanta:
+    image: ghcr.io/saaddarbachi/pfa-devsecops@sha256:e773e72112f317eadd4c2fdba8e448795a27b7712875d66b41b475ee9e9a7944
+    container_name: vanta-ansible-demo
+    restart: unless-stopped
+
+    user: "10001:10001"
+
+    ports:
+      - "127.0.0.1:18080:5000"
+
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      VANTA_DB_PATH: /data/security.db
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+
+    volumes:
+      - vanta-ansible-data:/data
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  vanta-ansible-data:
