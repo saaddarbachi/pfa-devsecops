@@ -17,7 +17,7 @@ BRANCH = "main"
 ARTIFACTS = {
     "trivy-docker-image-report": ("trivy-image", "trivy-image-results.json"),
     "trivy-dependency-report": ("trivy-dependency", "trivy-results.json"),
-    "checkov-security-report": ("checkov", "checkov-results.json"),
+    "infrastructure-security-reports": ("checkov", "checkov-results.json"),
     "owasp-zap-dast-report": ("owasp-zap", "zap-report.json"),
     "staging-dast-reports": ("owasp-zap", "staging-zap-report.json"),
     "semgrep-sast-report": ("semgrep", "semgrep-results.json"),
@@ -39,9 +39,9 @@ SCAN_STEPS = {
             "Trivy dependency quality gate",
         ],
     },
-    "checkov-security-report": {
-        "job": "Checkov Infrastructure Security Scan",
-        "steps": ["Scan Dockerfile"],
+    "infrastructure-security-reports": {
+        "job": "Checkov and VANTA Infrastructure Security",
+"steps": ["Scan Dockerfile with Checkov"],
     },
     "owasp-zap-dast-report": {
         "job": "OWASP ZAP DAST Scan",
